@@ -40,11 +40,17 @@ The daily percentage changes are then averaged for each company and month using 
 
 **Answer:** The line chart compares AAPL, AMZN, MSFT, NVDA, and GOOGL across the observed months. The highest monthly average daily percentage change was recorded by AAPL in 2026-07, with a value of 0.67 %. The lowest was recorded by NVDA  in  2026-11, with a value of -1.5 %. The chart highlights differences in monthly stock price movements across the selected companies.
 
+<img width="1190" height="590" alt="image" src="https://github.com/user-attachments/assets/4f0c44ad-44c3-4255-90cb-6f6be1524726" />
+
+
 ## Visualization 2: Top 10 Companies
 
 **Question:** Which companies had the highest average of their monthly average daily percentage changes?
 
 **Answer:** The horizontal bar chart ranks the ten companies with the highest average monthly values. IBM achieved the highest value of 0.4098 %, followed by V. The chart provides a comparison of stock performance across the observed months.
+
+<img width="1089" height="590" alt="image" src="https://github.com/user-attachments/assets/c03f95a3-c41e-4755-966d-22eb95772974" />
+
 
 ## Conclusion
 
