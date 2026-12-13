@@ -1,0 +1,152 @@
+
+import subprocess
+import sys
+
+# Install requests library
+subprocess.check_call([
+    sys.executable, "-m", "pip", "install",
+    "requests", "--target", "/tmp"
+])
+
+sys.path.append('/tmp')
+
+import requests
+import json
+import boto3
+import os
+from time import sleep
+
+# Initialize Kinesis client
+kinesis = boto3.client('kinesis', "us-east-2")
+
+# API key and stream name
+api_key = os.environ["API_KEY"].strip()
+stream_name = os.environ["STREAM_NAME"].strip()
+
+# List of 66 companies
+tickers = [
+    'AAPL', 'AMZN', 'MSFT', 'INTC', 'NVDA', 'AMD',
+    'GOOGL', 'META', 'TSLA', 'NFLX', 'ORCL', 'IBM',
+    'JPM', 'BAC', 'WFC', 'C', 'GS', 'MS',
+    'JNJ', 'PFE', 'MRK', 'ABBV', 'UNH', 'LLY',
+    'WMT', 'COST', 'TGT', 'HD', 'LOW', 'TJX',
+    'F', 'GM', 'TM', 'HMC', 'RACE', 'NKE',
+    'XOM', 'CVX', 'COP', 'SLB', 'EOG', 'OXY',
+    'KO', 'PEP', 'MCD', 'SBUX', 'MDLZ', 'KHC',
+    'CAT', 'DE', 'BA', 'GE', 'HON', 'UPS',
+    'T', 'VZ', 'TMUS', 'CMCSA', 'DIS', 'CSCO',
+    'V', 'MA', 'AXP', 'PG', 'CL', 'ADBE'
+]
+
+
+def lambda_handler(event, context):
+
+    count = 0
+    failed = []
+
+    companies = event.get("symbols", tickers)
+
+    # Loop through each company
+    for ticker in companies:
+
+        url = "https://www.alphavantage.co/query"
+
+        params = {
+            "function": "TIME_SERIES_DAILY",
+            "symbol": ticker,
+            "outputsize": "compact",
+            "apikey": api_key
+        }
+
+        print("Processing company:", ticker)
+
+        # Retrieve stock data from Alpha Vantage
+        stock_data = {}
+
+        for attempt in range(3):
+
+            try:
+                response = requests.get(
+                    url, params=params, timeout=15
+                )
+
+                response.raise_for_status()
+                stock_data = response.json()
+
+                if "Time Series (Daily)" in stock_data:
+                    break
+
+            except requests.RequestException:
+                print("Request failed for:", ticker)
+
+            if attempt < 2:
+                sleep(10)
+
+        # Check if stock data is available
+        if "Time Series (Daily)" not in stock_data:
+            print("No data available for:", ticker)
+            failed.append(ticker)
+            continue
+
+        daily_data = stock_data["Time Series (Daily)"]
+
+        if len(daily_data) < 100:
+            print("Insufficient data for:", ticker)
+            failed.append(ticker)
+            continue
+
+        # Loop through 100 trading days
+        for date in sorted(daily_data.keys())[-100:]:
+
+            data = {}
+
+            data['name'] = ticker
+
+            data['ts'] = date
+
+            data['open_stock'] = float(
+                daily_data[date]['1. open']
+            )
+
+            data['close_stock'] = float(
+                daily_data[date]['4. close']
+            )
+
+            data['difference'] = round(
+                data['open_stock'] - data['close_stock'], 2
+            )
+
+            # Convert data into JSON with newline
+            data = json.dumps(data) + "\n"
+
+            print(data)
+
+            # Send individual record to Kinesis
+            kinesis.put_record(
+                StreamName=stream_name,
+                Data=data.encode("utf-8"),
+                PartitionKey="partitionkey"
+            )
+
+            count += 1
+
+            # Required delay after each record
+            sleep(0.05)
+
+        print("Completed company:", ticker)
+
+    expected = len(companies) * 100
+
+    print("Total records collected:", count)
+    print("Expected records:", expected)
+    print("Failed companies:", failed)
+
+    return {
+        'statusCode': 200 if count == expected else 500,
+        'body': json.dumps({
+            'Companies requested': len(companies),
+            'Total records': count,
+            'Expected records': expected,
+            'Failed companies': failed
+        })
+    }

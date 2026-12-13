@@ -1,0 +1,17 @@
+
+SELECT
+    name,
+    SUBSTR(CAST(ts AS VARCHAR), 1, 7) AS "year-month",
+    AVG(
+        (CAST(close_stock AS DOUBLE) -
+         CAST(open_stock AS DOUBLE))
+        / NULLIF(CAST(open_stock AS DOUBLE), 0)
+        * 100
+    ) AS avg_monthly_pct_change
+FROM cis9760_bucket_project2_tanjila_2026
+GROUP BY
+    name,
+    SUBSTR(CAST(ts AS VARCHAR), 1, 7)
+ORDER BY
+    name,
+    "year-month";
